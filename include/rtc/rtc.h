@@ -169,6 +169,9 @@ typedef void(RTC_API *rtcCandidateCallbackFunc)(int pc, const char *cand, const 
 typedef void(RTC_API *rtcStateChangeCallbackFunc)(int pc, rtcState state, void *ptr);
 typedef void(RTC_API *rtcIceStateChangeCallbackFunc)(int pc, rtcIceState state, void *ptr);
 typedef void(RTC_API *rtcGatheringStateCallbackFunc)(int pc, rtcGatheringState state, void *ptr);
+// local and remote are candidates, as rtcGetSelectedCandidatePair writes them
+typedef void(RTC_API *rtcSelectedCandidatePairCallbackFunc)(int pc, const char *local,
+                                                            const char *remote, void *ptr);
 typedef void(RTC_API *rtcSignalingStateCallbackFunc)(int pc, rtcSignalingState state, void *ptr);
 typedef void(RTC_API *rtcDataChannelCallbackFunc)(int pc, int dc, void *ptr);
 typedef void(RTC_API *rtcTrackCallbackFunc)(int pc, int tr, void *ptr);
@@ -367,6 +370,9 @@ RTC_C_EXPORT int rtcSetLocalCandidateCallback(int pc, rtcCandidateCallbackFunc c
 RTC_C_EXPORT int rtcSetStateChangeCallback(int pc, rtcStateChangeCallbackFunc cb);
 RTC_C_EXPORT int rtcSetIceStateChangeCallback(int pc, rtcIceStateChangeCallbackFunc cb);
 RTC_C_EXPORT int rtcSetGatheringStateChangeCallback(int pc, rtcGatheringStateCallbackFunc cb);
+// Called each time ICE selects another pair, including a renomination after the connection is up
+RTC_C_EXPORT int rtcSetSelectedCandidatePairChangeCallback(int pc,
+                                                           rtcSelectedCandidatePairCallbackFunc cb);
 RTC_C_EXPORT int rtcSetSignalingStateChangeCallback(int pc, rtcSignalingStateCallbackFunc cb);
 
 RTC_C_EXPORT int rtcSetLocalDescription(int pc, const char *type); // type may be NULL

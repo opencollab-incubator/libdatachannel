@@ -84,6 +84,7 @@ struct PeerConnection : std::enable_shared_from_this<PeerConnection> {
 	void populateLocalDescription(Description &description) const;
 	void processLocalDescription(Description description);
 	void processLocalCandidate(Candidate candidate);
+	void processSelectedCandidatePair(Candidate local, Candidate remote);
 	void processRemoteDescription(Description description);
 	void processRemoteCandidate(Candidate candidate);
 	string localBundleMid() const;
@@ -119,7 +120,7 @@ struct PeerConnection : std::enable_shared_from_this<PeerConnection> {
 	// Helper method for asynchronous callback invocation
 	template <typename... Args> void trigger(synchronized_callback<Args...> *cb, Args... args) {
 		try {
-			(*cb)(std::move(args...));
+			(*cb)(std::move(args)...);
 		} catch (const std::exception &e) {
 			PLOG_WARNING << "Uncaught exception in callback: " << e.what();
 		}
@@ -140,6 +141,7 @@ struct PeerConnection : std::enable_shared_from_this<PeerConnection> {
 	synchronized_callback<State> stateChangeCallback;
 	synchronized_callback<IceState> iceStateChangeCallback;
 	synchronized_callback<GatheringState> gatheringStateChangeCallback;
+	synchronized_callback<Candidate, Candidate> selectedCandidatePairChangeCallback;
 	synchronized_callback<SignalingState> signalingStateChangeCallback;
 	synchronized_callback<shared_ptr<rtc::Track>> trackCallback;
 

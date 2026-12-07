@@ -252,7 +252,8 @@ shared_ptr<IceTransport> PeerConnection::initIceTransport() {
 						    break;
 					    }
 				    });
-		    });
+		    },
+		    weak_bind(&PeerConnection::processSelectedCandidatePair, this, _1, _2));
 
 		return emplaceTransport(this, &mIceTransport, std::move(transport));
 
@@ -1193,6 +1194,13 @@ void PeerConnection::processLocalCandidate(Candidate candidate) {
 	                   &localCandidateCallback, std::move(candidate));
 }
 
+void PeerConnection::processSelectedCandidatePair(Candidate local, Candidate remote) {
+	PLOG_DEBUG << "Selected candidate pair: " << local << " -> " << remote;
+
+	mProcessor.enqueue(&PeerConnection::trigger<Candidate, Candidate>, shared_from_this(),
+	                   &selectedCandidatePairChangeCallback, std::move(local), std::move(remote));
+}
+
 void PeerConnection::processRemoteDescription(Description description) {
 	// Create tracks from remote description
 	for (int i = 0; i < description.mediaCount(); ++i) {
@@ -1529,6 +1537,7 @@ void PeerConnection::resetCallbacks() {
 	stateChangeCallback = nullptr;
 	iceStateChangeCallback = nullptr;
 	gatheringStateChangeCallback = nullptr;
+	selectedCandidatePairChangeCallback = nullptr;
 	signalingStateChangeCallback = nullptr;
 	trackCallback = nullptr;
 }
