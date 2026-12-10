@@ -63,11 +63,13 @@ void IceTransport::Cleanup() {
 
 IceTransport::IceTransport(const Configuration &config, candidate_callback candidateCallback,
                            state_callback stateChangeCallback,
-                           gathering_state_callback gatheringStateChangeCallback)
+                           gathering_state_callback gatheringStateChangeCallback,
+                           selected_pair_callback selectedPairChangeCallback)
     : Transport(nullptr, std::move(stateChangeCallback)), mRole(Description::Role::ActPass),
       mMid("0"), mGatheringState(GatheringState::New),
       mCandidateCallback(std::move(candidateCallback)),
       mGatheringStateChangeCallback(std::move(gatheringStateChangeCallback)),
+      mSelectedPairChangeCallback(std::move(selectedPairChangeCallback)),
       mAgent(nullptr, nullptr) {
 
 	PLOG_DEBUG << "Initializing ICE transport (libjuice)";
@@ -103,6 +105,7 @@ IceTransport::IceTransport(const Configuration &config, candidate_callback candi
 	jconfig.cb_candidate = IceTransport::CandidateCallback;
 	jconfig.cb_gathering_done = IceTransport::GatheringDoneCallback;
 	jconfig.cb_recv = IceTransport::RecvCallback;
+	jconfig.cb_selected_pair_changed = IceTransport::SelectedPairChangeCallback;
 	jconfig.user_ptr = this;
 
 	if (config.enableIceUdpMux) {
@@ -346,6 +349,12 @@ void IceTransport::processCandidate(const string &candidate) {
 
 void IceTransport::processGatheringDone() { changeGatheringState(GatheringState::Complete); }
 
+void IceTransport::processSelectedPairChange(Candidate local, Candidate remote) {
+	local.resolve(Candidate::ResolveMode::Simple);
+	remote.resolve(Candidate::ResolveMode::Simple);
+	mSelectedPairChangeCallback(local, remote);
+}
+
 void IceTransport::StateChangeCallback(juice_agent_t *, juice_state_t state, void *user_ptr) {
 	auto iceTransport = static_cast<rtc::impl::IceTransport *>(user_ptr);
 	try {
@@ -368,6 +377,17 @@ void IceTransport::GatheringDoneCallback(juice_agent_t *, void *user_ptr) {
 	auto iceTransport = static_cast<rtc::impl::IceTransport *>(user_ptr);
 	try {
 		iceTransport->processGatheringDone();
+	} catch (const std::exception &e) {
+		PLOG_WARNING << e.what();
+	}
+}
+
+void IceTransport::SelectedPairChangeCallback(juice_agent_t *, const char *local,
+                                              const char *remote, void *user_ptr) {
+	auto iceTransport = static_cast<rtc::impl::IceTransport *>(user_ptr);
+	try {
+		iceTransport->processSelectedPairChange(Candidate(local, iceTransport->mMid),
+		                                        Candidate(remote, iceTransport->mMid));
 	} catch (const std::exception &e) {
 		PLOG_WARNING << e.what();
 	}
@@ -451,11 +471,13 @@ static void closeNiceAgent(NiceAgent *niceAgent) {
 
 IceTransport::IceTransport(const Configuration &config, candidate_callback candidateCallback,
                            state_callback stateChangeCallback,
-                           gathering_state_callback gatheringStateChangeCallback)
+                           gathering_state_callback gatheringStateChangeCallback,
+                           selected_pair_callback selectedPairChangeCallback)
     : Transport(nullptr, std::move(stateChangeCallback)), mRole(Description::Role::ActPass),
       mMid("0"), mGatheringState(GatheringState::New),
       mCandidateCallback(std::move(candidateCallback)),
       mGatheringStateChangeCallback(std::move(gatheringStateChangeCallback)),
+      mSelectedPairChangeCallback(std::move(selectedPairChangeCallback)),
       mNiceAgent(nullptr, nullptr), mOutgoingDscp(0) {
 
 	PLOG_DEBUG << "Initializing ICE transport (libnice)";
@@ -598,6 +620,8 @@ IceTransport::IceTransport(const Configuration &config, candidate_callback candi
 	                 G_CALLBACK(CandidateCallback), this);
 	g_signal_connect(G_OBJECT(mNiceAgent.get()), "candidate-gathering-done",
 	                 G_CALLBACK(GatheringDoneCallback), this);
+	g_signal_connect(G_OBJECT(mNiceAgent.get()), "new-selected-pair-full",
+	                 G_CALLBACK(SelectedPairChangeCallback), this);
 
 	nice_agent_set_stream_name(mNiceAgent.get(), mStreamId, "application");
 	nice_agent_set_port_range(mNiceAgent.get(), mStreamId, 1, config.portRangeBegin,
@@ -678,6 +702,8 @@ IceTransport::~IceTransport() {
 	                 (gpointer)CandidateCallback, this);
 	g_signal_handlers_disconnect_by_func(G_OBJECT(mNiceAgent.get()),
 	                 (gpointer)GatheringDoneCallback, this);
+	g_signal_handlers_disconnect_by_func(G_OBJECT(mNiceAgent.get()),
+	                 (gpointer)SelectedPairChangeCallback, this);
 
 	nice_agent_attach_recv(mNiceAgent.get(), mStreamId, 1, g_main_loop_get_context(MainLoop->get()),
 	                       NULL, NULL);
@@ -855,6 +881,12 @@ void IceTransport::processCandidate(const string &candidate) {
 
 void IceTransport::processGatheringDone() { changeGatheringState(GatheringState::Complete); }
 
+void IceTransport::processSelectedPairChange(Candidate local, Candidate remote) {
+	local.resolve(Candidate::ResolveMode::Simple);
+	remote.resolve(Candidate::ResolveMode::Simple);
+	mSelectedPairChangeCallback(local, remote);
+}
+
 void IceTransport::processStateChange(unsigned int state) {
 	if (state == NICE_COMPONENT_STATE_FAILED && mTrickleTimeout.count() > 0) {
 		if (mTimeoutId)
@@ -926,6 +958,23 @@ void IceTransport::StateChangeCallback(NiceAgent * /*agent*/, guint /*streamId*/
 	} catch (const std::exception &e) {
 		PLOG_WARNING << e.what();
 	}
+}
+
+void IceTransport::SelectedPairChangeCallback(NiceAgent *agent, guint /*streamId*/,
+                                              guint /*componentId*/, NiceCandidate *local,
+                                              NiceCandidate *remote, gpointer userData) {
+	auto iceTransport = static_cast<rtc::impl::IceTransport *>(userData);
+	// As getSelectedCandidatePair writes them
+	gchar *sdpLocal = nice_agent_generate_local_candidate_sdp(agent, local);
+	gchar *sdpRemote = nice_agent_generate_local_candidate_sdp(agent, remote);
+	try {
+		iceTransport->processSelectedPairChange(Candidate(sdpLocal, iceTransport->mMid),
+		                                        Candidate(sdpRemote, iceTransport->mMid));
+	} catch (const std::exception &e) {
+		PLOG_WARNING << e.what();
+	}
+	g_free(sdpLocal);
+	g_free(sdpRemote);
 }
 
 void IceTransport::RecvCallback(NiceAgent * /*agent*/, guint /*streamId*/, guint /*componentId*/,

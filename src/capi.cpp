@@ -838,6 +838,21 @@ int rtcSetGatheringStateChangeCallback(int pc, rtcGatheringStateCallbackFunc cb)
 	});
 }
 
+int rtcSetSelectedCandidatePairChangeCallback(int pc, rtcSelectedCandidatePairCallbackFunc cb) {
+	return wrap([&] {
+		auto peerConnection = getPeerConnection(pc);
+		if (cb)
+			peerConnection->onSelectedCandidatePairChange(
+			    [pc, cb](Candidate local, Candidate remote) {
+				    if (auto ptr = getUserPointer(pc))
+					    cb(pc, string(local).c_str(), string(remote).c_str(), *ptr);
+			    });
+		else
+			peerConnection->onSelectedCandidatePairChange(nullptr);
+		return RTC_ERR_SUCCESS;
+	});
+}
+
 int rtcSetSignalingStateChangeCallback(int pc, rtcSignalingStateCallbackFunc cb) {
 	return wrap([&] {
 		auto peerConnection = getPeerConnection(pc);

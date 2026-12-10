@@ -158,6 +158,9 @@ public:
 	void onStateChange(std::function<void(State state)> callback);
 	void onIceStateChange(std::function<void(IceState state)> callback);
 	void onGatheringStateChange(std::function<void(GatheringState state)> callback);
+	// Each time ICE selects another pair, including a renomination after the connection is up
+	void onSelectedCandidatePairChange(
+	    std::function<void(Candidate local, Candidate remote)> callback);
 	void onSignalingStateChange(std::function<void(SignalingState state)> callback);
 
 	void resetCallbacks();

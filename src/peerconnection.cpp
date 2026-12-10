@@ -397,6 +397,11 @@ void PeerConnection::onGatheringStateChange(std::function<void(GatheringState st
 	impl()->gatheringStateChangeCallback = callback;
 }
 
+void PeerConnection::onSelectedCandidatePairChange(
+    std::function<void(Candidate local, Candidate remote)> callback) {
+	impl()->selectedCandidatePairChangeCallback = callback;
+}
+
 void PeerConnection::onSignalingStateChange(std::function<void(SignalingState state)> callback) {
 	impl()->signalingStateChangeCallback = callback;
 }

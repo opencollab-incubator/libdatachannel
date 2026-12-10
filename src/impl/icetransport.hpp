@@ -38,10 +38,13 @@ public:
 
 	using candidate_callback = std::function<void(const Candidate &candidate)>;
 	using gathering_state_callback = std::function<void(GatheringState state)>;
+	using selected_pair_callback =
+	    std::function<void(const Candidate &local, const Candidate &remote)>;
 
 	IceTransport(const Configuration &config, candidate_callback candidateCallback,
 	             state_callback stateChangeCallback,
-	             gathering_state_callback gatheringStateChangeCallback);
+	             gathering_state_callback gatheringStateChangeCallback,
+	             selected_pair_callback selectedPairChangeCallback);
 	~IceTransport();
 
 	Description::Role role() const;
@@ -69,6 +72,7 @@ private:
 	void processStateChange(unsigned int state);
 	void processCandidate(const string &candidate);
 	void processGatheringDone();
+	void processSelectedPairChange(Candidate local, Candidate remote);
 	void processTimeout();
 
 	void addIceServer(IceServer server);
@@ -80,6 +84,7 @@ private:
 
 	candidate_callback mCandidateCallback;
 	gathering_state_callback mGatheringStateChangeCallback;
+	selected_pair_callback mSelectedPairChangeCallback;
 
 #if !USE_NICE
 	unique_ptr<juice_agent_t, void (*)(juice_agent_t *)> mAgent;
@@ -89,6 +94,8 @@ private:
 	static void CandidateCallback(juice_agent_t *agent, const char *sdp, void *user_ptr);
 	static void GatheringDoneCallback(juice_agent_t *agent, void *user_ptr);
 	static void RecvCallback(juice_agent_t *agent, const char *data, size_t size, void *user_ptr);
+	static void SelectedPairChangeCallback(juice_agent_t *agent, const char *local,
+	                                       const char *remote, void *user_ptr);
 	static void LogCallback(juice_log_level_t level, const char *message);
 #else
 	class MainLoopWrapper {
@@ -115,6 +122,9 @@ private:
 	static void GatheringDoneCallback(NiceAgent *agent, guint streamId, gpointer userData);
 	static void StateChangeCallback(NiceAgent *agent, guint streamId, guint componentId,
 	                                guint state, gpointer userData);
+	static void SelectedPairChangeCallback(NiceAgent *agent, guint streamId, guint componentId,
+	                                       NiceCandidate *local, NiceCandidate *remote,
+	                                       gpointer userData);
 	static void RecvCallback(NiceAgent *agent, guint stream_id, guint component_id, guint len,
 	                         gchar *buf, gpointer userData);
 	static gboolean TimeoutCallback(gpointer userData);
