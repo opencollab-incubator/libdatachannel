@@ -139,6 +139,10 @@ void SctpTransport::SetSettings(const SctpSettings &s) {
 	// application-limited, which pins it at max burst MTUs through light traffic
 	usrsctp_sysctl_set_sctp_use_cwnd_based_maxburst(s.cwndBasedMaxBurst.value_or(true) ? 1 : 0);
 
+	// A timeout shrinks cwnd to 1 MTU by default, which holds real-time traffic back for many round
+	// trips on lossy paths
+	usrsctp_sysctl_set_sctp_min_cwnd(to_uint32(s.minCongestionWindow.value_or(0)));
+
 	// Use standard SCTP congestion control (RFC 4960) by default
 	// See https://github.com/paullouisageneau/libdatachannel/issues/354
 	usrsctp_sysctl_set_sctp_default_cc_module(to_uint32(s.congestionControlModule.value_or(0)));

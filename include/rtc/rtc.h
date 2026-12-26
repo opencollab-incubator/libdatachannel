@@ -751,6 +751,8 @@ typedef struct {
 	// Whether max burst shrinks cwnd to what is in flight plus maxBurst MTUs whenever the sender has
 	// less in flight than cwnd allows, rather than only limiting each burst: > 0 yes, < 0 no, 0 default (yes)
 	int cwndBasedMaxBurst;
+	// Smallest congestion window a loss shrinks to, in MTUs, <= 0 means RFC 4960's, 1 after a timeout
+	int minCongestionWindow;
 } rtcSctpSettings;
 
 // Note: SCTP settings apply to newly-created PeerConnections only

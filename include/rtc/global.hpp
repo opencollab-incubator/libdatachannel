@@ -54,6 +54,8 @@ struct SctpSettings {
 	// Whether max burst shrinks cwnd while the sender is application-limited, as usrsctp does by
 	// default; with false, max burst only limits each burst
 	optional<bool> cwndBasedMaxBurst;
+	// Smallest congestion window a loss shrinks to; not set is RFC 4960's single MTU after a timeout
+	optional<size_t> minCongestionWindow; // in MTUs
 };
 
 RTC_CPP_EXPORT void SetSctpSettings(SctpSettings s);
