@@ -35,7 +35,7 @@ typedef std::function<void(LogLevel level, string message)> LogCallback;
 
 RTC_CPP_EXPORT void InitLogger(LogLevel level, LogCallback callback = nullptr);
 
-RTC_CPP_EXPORT void SetThreadPoolSize(unsigned int count); // 0: hardware concurrency
+RTC_CPP_EXPORT void SetThreadPoolSize(unsigned int count); // 0: hardware concurrency, at most 8
 
 struct SctpSettings {
 	// For the following settings, not set means optimized default

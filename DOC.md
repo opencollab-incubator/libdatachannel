@@ -1591,7 +1591,7 @@ Sets the number of threads used for the internal thread pool. The change is appl
 
 Arguments:
 
-- `count`: the number of threads to use (0 means using the hardware concurrency)
+- `count`: the number of threads to use (0 means using the hardware concurrency, at most 8)
 
 Return value: `RTC_ERR_SUCCESS` or a negative error code
 

@@ -51,6 +51,9 @@ public:
 	template <class F, class... Args>
 	auto enqueue(F &&f, Args &&...args) noexcept -> invoke_future_t<F, Args...>;
 
+	// Like enqueue(), without a future: completing one costs a system call even when nobody waits for it
+	template <class F> void post(F &&f) noexcept;
+
 	template <class F, class... Args>
 	auto schedule(clock::duration delay, F &&f, Args &&...args) noexcept
 	    -> invoke_future_t<F, Args...>;
@@ -84,6 +87,23 @@ private:
 template <class F, class... Args>
 auto ThreadPool::enqueue(F &&f, Args &&...args) noexcept -> invoke_future_t<F, Args...> {
 	return schedule(clock::now(), std::forward<F>(f), std::forward<Args>(args)...);
+}
+
+template <class F> void ThreadPool::post(F &&f) noexcept {
+	auto func = std::make_shared<std::decay_t<F>>(std::forward<F>(f));
+	{
+		std::unique_lock lock(mMutex);
+		mTasks.push({clock::now(), [func = std::move(func)]() {
+			             try {
+				             (*func)();
+			             } catch (const std::exception &e) {
+				             PLOG_WARNING << e.what();
+			             } catch (...) {
+				             PLOG_WARNING << "Unknown exception in a thread pool task";
+			             }
+		             }});
+	}
+	mTasksCondition.notify_one(); // without the lock, or the woken thread waits for it at once
 }
 
 template <class F, class... Args>

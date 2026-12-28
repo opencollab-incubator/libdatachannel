@@ -64,7 +64,7 @@ template <class F, class... Args> void Processor::enqueue(F &&f, Args &&...args)
 	};
 
 	if (!mPending) {
-		ThreadPool::Instance().enqueue(std::move(task));
+		ThreadPool::Instance().post(std::move(task));
 		mPending = true;
 	} else {
 		mTasks.push(std::move(task));
