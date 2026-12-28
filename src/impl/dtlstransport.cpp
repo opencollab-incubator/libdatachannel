@@ -35,7 +35,7 @@ void DtlsTransport::enqueueRecv() {
 
 	++mPendingRecvCount;
 
-	ThreadPool::Instance().enqueue([weak_this = weak_from_this()]() {
+	ThreadPool::Instance().post([weak_this = weak_from_this()]() {
 		if (auto locked = weak_this.lock())
 			locked->doRecv();
 	});

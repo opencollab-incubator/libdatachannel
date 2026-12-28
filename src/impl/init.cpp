@@ -130,7 +130,10 @@ void Init::doInit() try {
 		throw std::runtime_error("WSAStartup failed, error=" + std::to_string(WSAGetLastError()));
 #endif
 
-	unsigned int count = mThreadPoolSize > 0 ? mThreadPoolSize : std::thread::hardware_concurrency();
+	// The threads share one queue, so past a handful they mostly fight over its lock
+	unsigned int count = mThreadPoolSize > 0
+	                         ? mThreadPoolSize
+	                         : std::min(std::thread::hardware_concurrency(), DEFAULT_THREADPOOL_SIZE);
 	count = std::max(count, MIN_THREADPOOL_SIZE);
 	PLOG_DEBUG << "Spawning " << count << " threads";
 	ThreadPool::Instance().spawn(count);
